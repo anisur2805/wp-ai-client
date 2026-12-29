@@ -11,8 +11,11 @@ use ReflectionClass;
 use WordPress\AI_Client\AI_Client;
 use WordPress\AI_Client\Builders\Prompt_Builder;
 use WordPress\AI_Client\Builders\Prompt_Builder_With_WP_Error;
+use WordPress\AI_Client\API_Credentials\API_Credentials_Manager;
+use WordPress\AI_Client\PHPUnit\Includes\Mock_Provider;
 use WordPress\AI_Client\PHPUnit\Includes\Test_Case;
 use WordPress\AiClient\AiClient;
+use WordPress\AiClient\Providers\Http\DTO\ApiKeyRequestAuthentication;
 
 class AI_Client_Tests extends Test_Case {
 
@@ -81,5 +84,27 @@ class AI_Client_Tests extends Test_Case {
 		$registry_property = $reflection_class2->getProperty( 'registry' );
 		$registry_property->setAccessible( true );
 		$this->assertSame( AiClient::defaultRegistry(), $registry_property->getValue( $wrapped_builder ) );
+	}
+
+	public function test_pass_credentials_keeps_existing_provider_authentication(): void {
+		$registry = AiClient::defaultRegistry();
+		if ( ! $registry->hasProvider( Mock_Provider::class ) ) {
+			$registry->registerProvider( Mock_Provider::class );
+		}
+
+		$existing_auth = new ApiKeyRequestAuthentication( 'custom-provider-key' );
+		$registry->setProviderRequestAuthentication( Mock_Provider::class, $existing_auth );
+		update_option( 'wp_ai_client_provider_credentials', array( 'mock-provider' => 'stored-key' ) );
+
+		try {
+			$reflection = new ReflectionClass( API_Credentials_Manager::class );
+			$method     = $reflection->getMethod( 'pass_credentials_to_client' );
+			$method->setAccessible( true );
+			$method->invoke( new API_Credentials_Manager() );
+		} finally {
+			delete_option( 'wp_ai_client_provider_credentials' );
+		}
+
+		$this->assertSame( $existing_auth, $registry->getProviderRequestAuthentication( Mock_Provider::class ) );
 	}
 }

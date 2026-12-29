@@ -242,6 +242,11 @@ class API_Credentials_Manager {
 				continue;
 			}
 
+			// Keep any authentication a provider has already set, such as custom headers.
+			if ( null !== $registry->getProviderRequestAuthentication( $provider_id ) ) {
+				continue;
+			}
+
 			$registry->setProviderRequestAuthentication(
 				$provider_id,
 				new ApiKeyRequestAuthentication( $api_key )
